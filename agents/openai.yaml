@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gemini Region Access Troubleshooter"
+  short_description: "Diagnose Gemini and Antigravity access failures"
+  default_prompt: "Use $gemini-region-access-troubleshooter to check why Gemini or agy fails while TUN is enabled."

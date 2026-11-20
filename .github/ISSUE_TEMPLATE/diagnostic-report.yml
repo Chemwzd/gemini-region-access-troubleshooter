@@ -1,0 +1,36 @@
+name: Diagnostic report / 排障反馈
+description: Report a reproducible finding with only sanitized evidence.
+title: "[Diagnostic] "
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected product / 故障入口
+      options:
+        - Gemini web
+        - Gemini for Mac
+        - Antigravity CLI (agy)
+        - Gemini API
+        - Client updates
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: OS and client versions / 系统和客户端版本
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized observations / 脱敏后的现象
+      description: Include the failure category, affected Google hostname, and status or reason. Leave out original logs, backups, identifiers, paths, IPs, and proxy details.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy review / 隐私检查
+      options:
+        - label: I removed private details and left out raw logs and configurations. / 我已去除私密信息，且未附上原始日志或配置。
+          required: true

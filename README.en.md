@@ -1,0 +1,78 @@
+# Gemini Region Access Troubleshooter
+
+[简体中文](README.md) · [Codex skill](SKILL.md)
+
+Use this project when Google Gemini or Antigravity fails even though TUN is enabled, the subscription is active, and you expect the account and location to be eligible. It separates network reachability, authenticated region denials, and account eligibility. The Python tools run on macOS and Linux without third-party dependencies.
+
+## Quick start
+
+Python 3.9+ is required. Install `curl` for network probes and `lsof` for log cleanup.
+
+```bash
+git clone https://github.com/Chemwzd/gemini-region-access-troubleshooter.git
+cd gemini-region-access-troubleshooter
+python3 scripts/audit_logs.py --hours 24
+python3 scripts/probe_network.py --group antigravity
+```
+
+## Troubleshoot the failing surface
+
+1. Identify the failing surface, account, host, and time. Gemini web, Gemini for Mac, Antigravity CLI (`agy`), and the Gemini API have separate requirements. Check the corresponding product and account type. [Gemini web availability](https://support.google.com/gemini/answer/13575153) · [Gemini for Mac requirements](https://support.google.com/gemini/answer/17011627) · [Antigravity eligibility](https://antigravity.google/docs/faq) · [Gemini API regions](https://ai.google.dev/gemini-api/docs/available-regions)
+2. Observe the actual rule, outbound, and process in your VPN or proxy client's connection history. TUN on its own gives no record of the route used by a given request. DNS handling, split tunneling, exclusions, and IPv4/IPv6 can affect routing. Compare the same endpoint on the same machine. Use historical connection records for historical incidents. [Mihomo TUN](https://wiki.metacubex.one/en/config/inbound/tun/) · [Routing rules](https://wiki.metacubex.one/en/config/rules/)
+3. Check whether the authenticated client reports a region denial. A Google API error with `403`, `LOCATION_NOT_ELIGIBLE`, and `Detected location: CN` describes that request's classification. A timeout, EOF, generic 403, or IP lookup alone does not establish it. Use Google's official support process when the associated country is incorrect. [Google Terms and country association](https://policies.google.com/terms) · [Antigravity CLI troubleshooting](https://antigravity.google/docs/cli/troubleshooting)
+
+## Network probes
+
+```bash
+python3 scripts/probe_network.py --group web
+python3 scripts/probe_network.py --group updates
+python3 scripts/probe_network.py --group api
+# Replace the example port with your existing loopback HTTP proxy port.
+python3 scripts/probe_network.py --group antigravity --proxy-port 7890
+python3 scripts/probe_network.py --group antigravity --family ipv4
+```
+
+The default probe uses the operating system's route, which includes the active TUN stack. It ignores curl profile settings and environment proxy settings. The explicit loopback proxy option uses an already running proxy. Both issue unauthenticated HTTPS HEAD requests with TLS verification, discard response bodies, and do not follow redirects. A successful HTTPS reply can be 403 or 404 because the probe checks reachability. Exit status 1 means at least one endpoint did not produce a verified HTTPS reply.
+
+| Observation | Next step |
+| --- | --- |
+| System route fails while the loopback proxy works | Check whether the affected process is captured by TUN and whether the domain hits an unexpected direct, reject, or exclusion rule. Retest the same host after correcting the affected rule |
+| IPv4 and IPv6 differ | Check DNS and the outbound route for each address family. Preserve intentional private network or VPN exclusions |
+| Certificate or TLS failures persist | Check the system clock, client version, and certificate chain required by the network. Keep TLS verification enabled |
+| The authenticated client consistently reports region denial | Record the timestamp, status, and detected region. Confirm product eligibility and use Google's official support or country correction process |
+
+## Log audit and optional cleanup
+
+The auditor reads standard dated files under `~/.gemini/antigravity/log/` and `~/.gemini/antigravity-cli/log/` and a regular `cli.log` in each corresponding client directory. Use `--gemini-dir` for another log root. The parser covers Gemini's embedded Antigravity and standalone `agy` logs. Browser logs, other Antigravity IDE formats, and standalone `gemini` CLI logs are outside that parser's coverage.
+
+Review `matches`, `review_needed`, `coverage`, and `skipped`. Use `--show-paths` when you need the local file and line. The time range is local to the log host. With only `--until`, the window is the 24 hours before that exclusive end. Set `--hours` to change its length. A zero count applies to the files and parsed records shown in coverage.
+
+```bash
+# Preview. The end time is exclusive.
+python3 scripts/audit_logs.py --scope cli --region CN \
+  --since 2026-01-15T09:00:00 --until 2026-01-16T09:00:00 --show-paths
+
+# Apply only after reviewing the same time window and region.
+python3 scripts/audit_logs.py --scope cli --region CN \
+  --since 2026-01-15T09:00:00 --until 2026-01-16T09:00:00 --show-paths --apply
+```
+
+Apply backs up original files under `~/.local/state/gemini-region-access-troubleshooter/`, writes a SHA-256 manifest, then atomically replaces eligible logs. Open, changing, linked, and unowned files are skipped. Run the preview again to verify. To restore, stop writers, verify the current file's `cleaned_sha256` and the backup's `original_sha256`, then copy back the relevant file. Preserve new log entries before any manual merge. Cleanup has local scope. Google determines account and region eligibility.
+
+## Codex skill and privacy
+
+```bash
+skill_dir="${CODEX_HOME:-$HOME/.codex}/skills/gemini-region-access-troubleshooter"
+mkdir -p "$skill_dir"
+cp -R SKILL.md README.md README.en.md agents scripts "$skill_dir/"
+```
+
+In a new session, invoke `$gemini-region-access-troubleshooter`. For example, ask it to diagnose a TUN-on Antigravity CLI access failure using local evidence from the last 24 hours.
+
+The auditor runs offline. It never emits raw log messages and omits absolute paths by default. Network probes use the fixed Google endpoints and contain no login data. Keep raw logs, backups, account identifiers, and proxy configuration out of public issues. A useful report includes the platform, client version, symptom category, and sanitized status and reason.
+
+Offline regression tests use synthetic data.
+
+```bash
+python3 -m unittest discover -s tests -v
+```
