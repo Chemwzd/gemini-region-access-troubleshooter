@@ -1,0 +1,26 @@
+# Example fields for an existing profile. Review and merge them by hand.
+# First select a verified proxy in GLOBAL. Mode alone does not select an exit.
+# Keep your existing TUN settings, local DNS policies, and management routes.
+mode: global
+profile:
+  store-selected: true
+
+dns:
+  enable: true
+  # Public resolvers below explicitly select GLOBAL.
+  respect-rules: false
+  # Substitute your existing, independently reachable bootstrap resolver.
+  # A proxy server hostname must resolve before the proxy can carry DNS.
+  default-nameserver:
+    - "1.1.1.1"
+  proxy-server-nameserver:
+    - "1.1.1.1"
+  nameserver:
+    - "https://1.1.1.1/dns-query#GLOBAL"
+    - "https://1.0.0.1/dns-query#GLOBAL"
+  nameserver-policy:
+    "geosite:cn":
+      - "https://1.1.1.1/dns-query#GLOBAL"
+      - "https://1.0.0.1/dns-query#GLOBAL"
+    # Keep the existing entries for private domains and split DNS here.
+  # Review any existing fallback resolvers as well.
