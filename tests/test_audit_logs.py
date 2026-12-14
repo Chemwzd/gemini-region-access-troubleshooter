@@ -18,6 +18,10 @@ CN_DENIAL = (
 )
 JP_DENIAL = CN_DENIAL.replace(b"09:05:00", b"09:06:00").replace(b'"CN"', b'"JP"')
 TIMEOUT = b"W0115 09:07:00.000000 12 client.go:1] FetchConfig aicode.googleapis.com: i/o timeout\n"
+LOCATION_TEXT = (
+    b'E0115 09:11:00.000000 12 client.go:1] HTTP 400 FAILED_PRECONDITION: '
+    b'User location is not supported for the API use\n'
+)
 
 
 class AuditTests(unittest.TestCase):
@@ -70,6 +74,23 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(manifest["original_sha256"], hashlib.sha256(data).hexdigest())
         self.assertEqual(manifest["cleaned_sha256"], hashlib.sha256(self.log.read_bytes()).hexdigest())
         self.assertEqual(backup.stat().st_mode & 0o777, 0o700)
+
+    def test_location_text_is_reported_without_a_country_and_never_removed(self):
+        data = CN_DENIAL + LOCATION_TEXT + TIMEOUT
+        self.log.write_bytes(data)
+        report = audit_logs.run(self.args)
+        self.assertEqual(len(report["matches"]), 1)
+        self.assertEqual(report["review_needed"][0]["reason"], "USER_LOCATION_NOT_SUPPORTED_TEXT")
+        self.assertEqual(report["review_needed"][0]["detected_locations"], [])
+        self.assertNotIn("User location is not supported", json.dumps(report))
+        self.args.apply = True
+        with patch.object(audit_logs, "check_idle"):
+            audit_logs.run(self.args)
+        self.assertEqual(self.log.read_bytes(), LOCATION_TEXT + TIMEOUT)
+        self.args.apply = False
+        report = audit_logs.run(self.args)
+        self.assertEqual(report["matches"], [])
+        self.assertEqual(len(report["review_needed"]), 1)
 
     def test_end_only_uses_the_day_before_the_exclusive_boundary(self):
         stale = CN_DENIAL.replace(b"0115 09:05:00", b"0114 08:59:59")

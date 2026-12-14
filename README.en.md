@@ -21,6 +21,10 @@ python3 scripts/probe_network.py --group antigravity
 2. Observe the actual rule, outbound, and process in your VPN or proxy client's connection history. TUN on its own gives no record of the route used by a given request. DNS handling, split tunneling, exclusions, and IPv4/IPv6 can affect routing. Compare the same endpoint on the same machine. Use historical connection records for historical incidents. [Mihomo TUN](https://wiki.metacubex.one/en/config/inbound/tun/) · [Routing rules](https://wiki.metacubex.one/en/config/rules/)
 3. Check whether the authenticated client reports a region denial. A Google API error with `403`, `LOCATION_NOT_ELIGIBLE`, and `Detected location: CN` describes that request's classification. A timeout, EOF, generic 403, or IP lookup alone does not establish it. Use Google's official support process when the associated country is incorrect. [Google Terms and country association](https://policies.google.com/terms) · [Antigravity CLI troubleshooting](https://antigravity.google/docs/cli/troubleshooting)
 
+An authenticated Google request may report an unsupported location even when a third-party GeoIP service reports a supported country. Record the source, address family, client, model, route, and actual response independently. If the user authorizes a route change, verify the chosen policy and repeat the authenticated request.
+
+When a web probe redirects, inspect the destination and final response. Google's `/sorry/` path can require additional verification, so report web access separately. A successful authenticated model call establishes the result of that call. If a probe uses temporary logs, inspect and summarize any denial before the temporary directory is removed.
+
 ## Network probes
 
 ```bash
@@ -67,6 +71,8 @@ Test IPv4 and IPv6 independently. A failed IPv6 probe leaves its exit country un
 The auditor reads standard dated files under `~/.gemini/antigravity/log/` and `~/.gemini/antigravity-cli/log/` and a regular `cli.log` in each corresponding client directory. Use `--gemini-dir` for another log root. The parser covers Gemini's embedded Antigravity and standalone `agy` logs. Browser logs, other Antigravity IDE formats, and standalone `gemini` CLI logs are outside that parser's coverage.
 
 Review `matches`, `review_needed`, `coverage`, and `skipped`. Use `--show-paths` when you need the local file and line. The time range is local to the log host. With only `--until`, the window is the 24 hours before that exclusive end. Set `--hours` to change its length. A zero count applies to the files and parsed records shown in coverage.
+
+`USER_LOCATION_NOT_SUPPORTED_TEXT` flags the exact unsupported-location message for review, including when no country code is present. It is never automatically removed by `--apply`. An absent country code leaves the country unknown.
 
 ```bash
 # Preview. The end time is exclusive.

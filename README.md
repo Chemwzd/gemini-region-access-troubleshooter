@@ -11,10 +11,15 @@
 | 浏览器和客户端都超时、`EOF` 或 TLS 失败 | 检查当前网络、TUN 规则和目标域名的连接记录，再对比一次相同路由下的 HTTPS 探测 |
 | 网页能用，Gemini for Mac 或 `agy` 失败 | 检查登录的账号、实际失败的 API 域名，以及桌面端和终端进程各自命中的代理规则 |
 | 已认证日志有 `403`、`LOCATION_NOT_ELIGIBLE` 和 `Detected location: CN` | Google 的这次请求按 `CN` 被拒绝。核查事发时对应主机、进程、域名的实际出口，再核对该产品的资格要求 |
+| 返回 `User location is not supported for the API use`，没有明确国家码 | 按地区限制错误复核请求上下文；缺少国家码时地区未知 |
 | 只有普通 `403`、`401`、`429` 或 `5xx` | 分别检查权限、认证、额度及服务状态。仅凭状态码无法确定地区 |
 | 对话能用，下载更新失败 | 单独检查下载域名。通知、模型服务和下载可能走不同代理规则 |
 
 TUN 的开关只表示配置已启用。分流规则、进程或路由排除、其他 VPN、DNS、IPv4/IPv6 和故障后回退都会影响具体连接。某一次外部 IP 查询只反映那次查询的出口。地区拒绝也不能单独证明账号被封或判定拒绝发生在哪一段网络。代理规则的匹配与优先级可对照 [Mihomo TUN](https://wiki.metacubex.one/en/config/inbound/tun/)、[路由规则](https://wiki.metacubex.one/en/config/rules/)、[DNS 文档](https://wiki.metacubex.one/en/config/dns/)。
+
+第三方 GeoIP 显示支持的国家时，Google 的已认证请求仍可能返回地区限制。分别记录检测来源、IP 地址族、实际客户端、所用模型及该请求的响应。比较其他已授权线路时，按实际请求验证，切换后回读策略并复测；节点测速成功和 HTTP 404 只说明对应探测的连通性。
+
+网页测速遇到重定向时，查看跳转目标和最终响应。Google 的 `/sorry/` 路径可能要求额外验证，应将网页状态单独报告。已认证模型返回成功，也只说明该次模型调用成功。若测试使用临时日志，先读取并概括拒绝原因，再按临时目录的生命周期清理，避免丢失排查证据。
 
 ## 快速开始
 
@@ -113,6 +118,8 @@ python3 scripts/audit_logs.py --scope desktop --hours 24 --show-paths
 | `skipped` | 没有标准日志、权限不足、仍在写入、链接或其他安全核验失败的文件 |
 
 默认读取 `~/.gemini/antigravity/log/` 和 `~/.gemini/antigravity-cli/log/` 下标准的日期日志，并检查客户端目录中的普通 `cli.log`。可用 `--gemini-dir` 指向同一结构的其他根目录。Gemini 网页、普通 Gemini CLI（`gemini`）、Antigravity IDE 的其他日志格式不在该解析器覆盖范围。远程主机应在远端以日志所有者身份运行，时间按远端当地时区解释。
+
+`USER_LOCATION_NOT_SUPPORTED_TEXT` 表示日志中出现确切的地区不支持原文。即使缺少国家码或其他结构化字段，它也会进入 `review_needed`，需要结合本机上下文判断；此类待复核记录不会被 `--apply` 自动删除。超时、EOF、429 和任务文本中的国家简称不能单独作为地区拒绝证据。
 
 ### 4. 可选清理与备份
 

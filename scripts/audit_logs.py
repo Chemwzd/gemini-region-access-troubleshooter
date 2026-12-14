@@ -22,6 +22,9 @@ HEADER = re.compile(
     r"(?:\.\d+)?\s+\d+\s+[^\]\r\n]+:\d+\]"
 )
 REASON = re.compile(r"\b(LOCATION_NOT_ELIGIBLE|USER_LOCATION_NOT_SUPPORTED|UNSUPPORTED_REGION)\b", re.I)
+UNSUPPORTED_LOCATION_TEXT = re.compile(
+    r"\buser location is not supported for the api use\b", re.I,
+)
 HOST = re.compile(
     r"(?<![\w.-])((?:aicode|daily-cloudcode-pa|cloudcode-pa|generativelanguage)\.googleapis\.com)(?![\w.-])",
     re.I,
@@ -127,6 +130,12 @@ def scan(path, data, modified, start, end, region):
             coverage["fetch_config_timeouts"] += 1
         reason = REASON.search(entry)
         if not reason:
+            if UNSUPPORTED_LOCATION_TEXT.search(entry):
+                review.append({
+                    "line": i + 1, "time": when,
+                    "reason": "USER_LOCATION_NOT_SUPPORTED_TEXT",
+                    "detected_locations": region_codes(entry),
+                })
             continue
         host, status = HOST.search(entry), STATUS.search(entry)
         locations = region_codes(entry)
